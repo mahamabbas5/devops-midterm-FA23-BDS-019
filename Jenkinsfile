@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -56,18 +57,31 @@ pipeline {
             }
         }
     }
-}
+
     post {
         always {
-            emailext(
-                to: 'qasimalik@gmail.com',
-                subject: "FA23-BDS-019 - Jenkins Build #${BUILD_NUMBER} - ${currentBuild.currentResult}",
-                body: """
+            script {
+                def commitEmail = sh(
+                    script: 'git log -1 --format=%ce',
+                    returnStdout: true
+                ).trim()
+
+                if (commitEmail && commitEmail.contains('@')) {
+                    emailext(
+                        to: commitEmail,
+                        subject: "FA23-BDS-019 - Jenkins Build #${BUILD_NUMBER} - ${currentBuild.currentResult}",
+                        body: """
 Student ID: FA23-BDS-019
 Build Number: ${BUILD_NUMBER}
 Build Status: ${currentBuild.currentResult}
 Build URL: ${BUILD_URL}
+Committer Email: ${commitEmail}
 """
-            )
+                    )
+                } else {
+                    echo "No valid committer email found. Notification skipped."
+                }
+            }
         }
     }
+}
