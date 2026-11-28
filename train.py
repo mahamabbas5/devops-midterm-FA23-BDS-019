@@ -29,7 +29,7 @@ def fit_reference(data: pd.DataFrame, config: dict):
     )
     def model():
         return make_pipeline(SimpleImputer(strategy='median'), StandardScaler(),
-                             LogisticRegression(max_iter=700, random_state=int(config['seed'])))
+                             LogisticRegression(max_iter=800, random_state=int(config['seed'])))
     evaluation_model = model()
     evaluation_model.fit(x_train, y_train)
     accuracy = float(accuracy_score(y_test, evaluation_model.predict(x_test)))
