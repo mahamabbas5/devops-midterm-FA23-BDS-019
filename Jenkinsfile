@@ -18,7 +18,7 @@ pipeline {
                 sh '''
                     echo "Student ID: ${STUDENT_ID}"
                     echo "Git Commit: ${GIT_COMMIT}"
-                    echo "Latest training dataset:"
+                    echo "Training dataset:"
                     wc -l dataset/train.csv
                 '''
             }
@@ -51,7 +51,7 @@ pipeline {
             steps {
                 withCredentials([
                     usernamePassword(
-                        credentialsId: "${DOCKERHUB_CREDENTIALS}",
+                        credentialsId: 'dockerhub-credentials',
                         usernameVariable: 'DOCKERHUB_USER',
                         passwordVariable: 'DOCKERHUB_PASSWORD'
                     )
@@ -103,49 +103,37 @@ pipeline {
     }
 
     post {
-        success {
+        always {
             script {
-                emailext(
-                    to: 'qasimalik@gmail.com',
-                    subject: "FA23-BDS-019 - Jenkins Build #${BUILD_NUMBER} - SUCCESS",
-                    body: """
-Hello Sir,
+                def commitEmail = sh(
+                    script: 'git log -1 --format=%ae',
+                    returnStdout: true
+                ).trim()
 
-The DevOps midterm pipeline completed successfully.
+                if (commitEmail && commitEmail.contains('@') &&
+                    !commitEmail.endsWith('@users.noreply.github.com')) {
 
+                    emailext(
+                        to: commitEmail,
+                        subject: "FA23-BDS-019 - Jenkins Build #${BUILD_NUMBER} - ${currentBuild.currentResult}",
+                        body: """
 Student ID: FA23-BDS-019
 Build Number: ${BUILD_NUMBER}
 Build Status: ${currentBuild.currentResult}
 Git Commit: ${GIT_COMMIT}
-Docker Image: syedamahamzaidi/midterm-api:${BUILD_NUMBER}
-API Metrics: http://16.192.176.80:8000/metrics
+Commit Author Email: ${commitEmail}
+Docker Image: ${IMAGE_NAME}:${BUILD_NUMBER}
 Build URL: ${BUILD_URL}
 
-The model was trained using the latest committed training dataset, the Docker image was built and pushed, and the application was redeployed on EC2.
+Your GitHub commit has triggered the Jenkins pipeline.
 
 Regards,
 FA23-BDS-019
 """
-                )
-            }
-        }
-
-        failure {
-            script {
-                emailext(
-                    to: 'qasimalik@gmail.com',
-                    subject: "FA23-BDS-019 - Jenkins Build #${BUILD_NUMBER} - FAILED",
-                    body: """
-The DevOps midterm pipeline failed.
-
-Student ID: FA23-BDS-019
-Build Number: ${BUILD_NUMBER}
-Git Commit: ${GIT_COMMIT}
-Build URL: ${BUILD_URL}
-
-Please check the Jenkins console output for details.
-"""
-                )
+                    )
+                } else {
+                    echo "No usable commit author email found. Notification skipped."
+                }
             }
         }
     }
